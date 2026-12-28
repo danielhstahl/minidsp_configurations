@@ -53,7 +53,7 @@ input_latency_correction_s = 0.0
 # --------------------------------------------------------------------------
 [mic]
 # The file that came with the mic, e.g. "cal/umik-7103798.txt" (UMIK .txt or REW .cal).
-calibration_path = ""
+calibration_path = "REW/umik1-calibration/7103798_90deg.txt"
 model = "umik1"
 # Which capsule of a stereo UMIK does the measuring: "left", "right" or "average".
 capsule = "left"
