@@ -1,0 +1,302 @@
+# minirew configuration - the file `minirew -c <path> ...` reads.
+#
+# Copy it next to your checkout as `minirew.toml` (or point $MINIREW_CONFIG at it) and
+# edit the three sections you actually care about: your devices, your microphone and
+# your speaker layout.  The target curve and the optimiser limits only matter once the
+# `optimize` command exists, but they are declared here so the file is stable.
+#
+# The schema (and every default) lives in src/minirew/config.py; `minirew config`
+# prints this file with the defaults filled in, and unknown keys are an error rather
+# than a silently ignored typo.
+#
+# Formats: TOML (this file), YAML and JSON all load - same keys, same validation.
+
+# Config schema version; bump only when the layout of this file changes.
+version = 1
+# Shown in run manifests and reports.
+name = "ht52"
+# Where measurement runs go (`minirew measure --root` overrides it).
+runs_root = "runs"
+
+# --------------------------------------------------------------------------
+# [audio] the sound card: what `sounddevice` is asked to open.
+# backend = "fake" needs no hardware and is what CI and the tests use; switch to
+# "alsa" on the machine the UMIK-2 and the Flex HT are plugged into.
+# --------------------------------------------------------------------------
+[audio]
+backend = "alsa"
+output_device = "Flex HT"
+input_device = "UMIK-1"
+samplerate = 48000
+blocksize = 256
+# The UMIK-2 is stereo; 1 keeps just the measuring capsule, 2 lets channel 2 carry a
+# timing reference.
+input_channels = 1
+# A Flex HT presents 8 playback outputs; outputs 1-7 are used by the 5.2 layout.
+output_channels = 8
+# Wire an electrical loopback (Flex HT output -> a capture channel) and set both keys
+# to anchor impulse responses on the card's own timing instead of the first arrival.
+# reference_output = 1
+# reference_input_channel = 2
+# Measured by `minirew smoke` (playback -> capture round trip). Leave at 0 for the
+# self-anchored ("alignment = self") path.
+input_latency_correction_s = 0.0
+
+# --------------------------------------------------------------------------
+# [mic] the measuring microphone: calibration file and how levels are read.
+#
+# Where this section is read from: a local `minirew measure` takes the microphone
+# from the rig file (`calibration_file`, `mic_capsule`, `spl_weighting`, ...) or
+# from a stored profile, and this section is what `minirew serve` builds its own
+# rig from when no profile is named - see docs/quickstart.md §4 (deviation 3).
+# Set both the same way and nothing can disagree.
+# --------------------------------------------------------------------------
+[mic]
+# The file that came with the mic, e.g. "cal/umik-7103798.txt" (UMIK .txt or REW .cal).
+calibration_path = ""
+model = "umik1"
+# Which capsule of a stereo UMIK does the measuring: "left", "right" or "average".
+capsule = "left"
+# SPL weighting ("z" flat, "a", "c") and time weight ("fast" 125 ms, "slow" 1 s).
+weighting = "c"
+time_weight = "slow"
+# Smoothing bands shown in reports.
+smoothing = ["1/12", "1/6", "1/3"]
+
+# --------------------------------------------------------------------------
+# [layout] the speakers: 5 satellites + 2 subwoofers here.
+# The name is checked against the speakers, so a file called "5.2" must really have
+# five "satellite" and two "sub" entries.  Coordinates are metres, origin at the main
+# listening position: +x right, +y towards the front wall, +z up.
+# --------------------------------------------------------------------------
+[layout]
+name = "5.2"
+
+[[layout.speakers]]
+name = "L"
+output = 1
+role = "satellite"
+group = "mains"
+spl_target_db = 75.0
+position_m = [-1.5, 2.6, 0.9]
+band_hz = [100.0, 20000.0]
+
+[[layout.speakers]]
+name = "R"
+output = 2
+role = "satellite"
+group = "mains"
+spl_target_db = 75.0
+position_m = [1.5, 2.6, 0.9]
+band_hz = [100.0, 20000.0]
+
+[[layout.speakers]]
+name = "C"
+output = 3
+role = "satellite"
+group = "center"
+spl_target_db = 75.0
+position_m = [0.0, 2.7, 0.9]
+band_hz = [100.0, 20000.0]
+
+[[layout.speakers]]
+name = "SL"
+output = 4
+role = "satellite"
+group = "surround"
+spl_target_db = 75.0
+position_m = [-2.9, -1.2, 0.9]
+band_hz = [100.0, 20000.0]
+
+[[layout.speakers]]
+name = "SR"
+output = 5
+role = "satellite"
+group = "surround"
+spl_target_db = 75.0
+position_m = [2.9, -1.2, 0.9]
+band_hz = [100.0, 20000.0]
+
+# Subwoofers are measured over their own band and usually run hotter than the
+# satellites; `with_louder_subs()` is the one-line way to move both at once.
+[[layout.speakers]]
+name = "SubFront"
+output = 6
+role = "sub"
+group = "subs"
+spl_target_db = 75.0
+position_m = [-2.2, 3.0, 0.0]
+band_hz = [20.0, 150.0]
+
+[[layout.speakers]]
+name = "SubBack"
+output = 7
+role = "sub"
+group = "subs"
+spl_target_db = 75.0
+position_m = [2.7, -2.4, 0.0]
+band_hz = [20.0, 150.0]
+
+# --------------------------------------------------------------------------
+# [target] what the optimiser aims at.
+# kind = "flat" | "harman" (the shipped house curve) | "points" (the table below)
+#        | "file" (a "freq  dB  [phase]" curve, REW/MSO format; the phase column
+#        is read and ignored, because the optimiser is magnitude-only).
+# `shelf_db`/`shelf_hz` and `tilt_db_per_octave` are applied on top of whichever
+# source you pick.  `AppConfig().target.resolve()` hands this section to the curve
+# library in minirew/target.py (docs/target-curves.md), which is also where the
+# parametric variants live: bass shelf slope, presence bump, tilt.  Point this at
+# the user's MSO curve with:
+#     kind = "file"
+#     path = "tests/fixtures/target/harman_target_curve.txt"   # +6 dB bass lift
+# --------------------------------------------------------------------------
+[target]
+kind = "harman"
+# path = "curves/ht-target.txt"        # only for kind = "file"
+# points = [[20.0, 7.5], [100.0, 4.0], [1000.0, 0.0], [10000.0, -3.0]]  # kind = "points"
+shelf_db = 0.0
+shelf_hz = 120.0
+tilt_db_per_octave = 0.0
+smoothing = "1/6"
+max_frequency_hz = 20000.0
+
+# --------------------------------------------------------------------------
+# [optimizer] the limits a generated biquad set has to respect (Flex HT).
+# Every generated filter is checked against these numbers - see OptimizerLimits.
+# They are not decorative: `minirew xml write` refuses a plan outside them (and clamps
+# the gains, with a warning), so this section is what decides whether a plan becomes a
+# preset.  `max_total_gain_db` is the headroom budget - the summed PEQ boost one output
+# may ask for before the writer says no.
+#
+# The policy half (mini-lu3.3) is the bottom of the section: `cut_only` is why the shipped
+# default never designs a boost, `*_band_hz` is the band each channel class is equalised
+# over, the two `null_*` numbers are the rule that stops the fitter chasing a room null,
+# and `time_budget_s` is what one channel's fit may spend.
+# --------------------------------------------------------------------------
+[optimizer]
+min_frequency_hz = 20.0
+max_frequency_hz = 8000.0
+min_gain_db = -12.0
+max_gain_db = 12.0
+min_q = 0.1
+max_q = 20.0
+max_filters_per_output = 10
+gain_step_db = 0.5
+target_tolerance_db = 1.5
+max_target_error_db = 18.0
+min_useful_q = 2.0
+max_total_gain_db = 18.0
+filter_kinds = ["highpass", "lowpass", "peaking", "lowshelf", "highshelf"]
+cut_only = true
+satellite_band_hz = [20.0, 20000.0]
+subwoofer_band_hz = [10.0, 200.0]
+max_total_cut_db = 36.0
+null_max_hz = 300.0
+null_max_depth_db = 12.0
+time_budget_s = 1.5
+
+# --------------------------------------------------------------------------
+# [bass_management] where each channel is crossed and how the LFE is paid for.
+# Read by `minirew.bassmgmt` (docs/bass-management.md), which turns it into the crossover
+# plan `minirew xml write` writes into a preset: an LR4 high-pass on every managed output
+# at the corner below, the complementary low-pass that feeds the sub bus, and the -10 dB
+# bass-management gain (BM_DGain) on every managed output, 0 dB on an unmanaged one.
+#
+# The defaults are the vendored rig's own: 100 Hz on the satellites, 80 Hz on the centre
+# (the corner channel_and_bm.xml still carried before the final preset moved it).
+# `sub_hz = 0` means the subs' low-pass follows crossover_hz, as it does in the presets.
+# A per-channel corner beats both, keyed by name (lower-cased) or by output number.
+#
+# gain_db + lfe_offset_db is the LFE arithmetic: the LFE is mixed 10 dB low and every
+# managed output carries -10 dB, so with lfe_through_bm_gain = true the two cancel and the
+# sub trim owes nothing extra.  Set it false and the sub's trim has to carry the whole
+# +10 dB - which is MSO's rule (device trim = sub trim + 10 dB, see tests/fixtures).
+# --------------------------------------------------------------------------
+[bass_management]
+crossover_hz = 100.0
+center_hz = 80.0
+sub_hz = 0.0
+family = "LR"
+order = 4
+gain_db = -10.0
+lfe_offset_db = 10.0
+lfe_through_bm_gain = true
+# Per-channel overrides, either spelling:
+# crossover_hz_by_channel = { "c" = 90.0 }
+# crossover_hz_by_output = { 4 = 90.0 }
+
+# --------------------------------------------------------------------------
+# [headroom] the signal-path budget: what a plan leaves between itself and 0 dBFS.
+# Read by `minirew.minidsp.headroom` (mini-lu3.10, docs/optimizer.md). Every output of a file
+# `minirew xml write` writes is predicted through bass management, the sub merges, the PEQ
+# cascade and the output trim, and a plan that leaves an output under `margin_db` of margin
+# is a warning - or, in `refuse` mode below `refuse_margin_db`, a refusal that names the
+# adjustment which would fix it (a smaller boost, or the dB to trim the output by).
+#
+# The clip point (0 dBFS), the level a seat is calibrated to (-22 dBFS digital cinema's
+# reference is at the seat, not at the input), the device's 0.1 dB step and its -40 dB trim
+# floor are properties of the box and the convention, so they are not keys here.  Neither are
+# what the bass-management stage costs nor what the LFE is owed: those are decided once, in
+# [bass_management] below, and the budget reads them from there.
+# --------------------------------------------------------------------------
+[headroom]
+# off = publish the budget and say nothing; warn = also warn below margin_db;
+# refuse = also refuse a plan below refuse_margin_db.
+mode = "warn"
+# How much margin a plan is asked to leave, dB.  The one number in this arithmetic that the
+# recorded rig did not itself record, so it is asked for rather than assumed.
+margin_db = 6.0
+# In refuse mode, the margin below which the plan is refused outright.  0 dBFS means
+# "refuse what would actually clip, warn about what is merely tight".
+refuse_margin_db = 0.0
+# How the feeds reaching a sub output are summed: `uncorrelated` (a real multichannel mix,
+# five bass feeds at 90 degrees apart: -3.0 dB) or `in_phase` (the bound: +4.0 dB).
+correlation = "uncorrelated"
+# Worst-case level one source channel is assumed to present, dBFS. 0 = flat out.
+reference_dbfs = 0.0
+
+# --------------------------------------------------------------------------
+# [delays] what a plan's delays are measured against (`minirew.delay`, mini-lu3.2).
+# These two keys are the reason `minirew optimize` and `minirew delays` can be given
+# the same convention: without them the plan always timed to whichever output arrived
+# first, however the delay table was asked.
+# --------------------------------------------------------------------------
+[delays]
+# The output every other delay is measured from.  Left unset, the plan uses the first
+# output to arrive and says so in plan.json (`timing.reference_source =
+# "earliest_arrival"`).  The reference rig's REW notes aligned to the left channel:
+# reference = "L"
+# What that output is given, in ms, so every delay stays non-negative (a Flex HT delay
+# word is unsigned).  12 ms is the recorded rig's reserve and the shipped default.
+headroom_ms = 12.0
+
+# --------------------------------------------------------------------------
+# [logging] level and format of the stderr log (minirew never logs to stdout, so
+# `--json` output stays parseable).
+# --------------------------------------------------------------------------
+[logging]
+level = "WARNING"
+# "text" for humans, "json" for a log collector (one object per line).
+format = "text"
+# file = "logs/minirew.log"
+# [logging.module_levels]
+# audio_io = "DEBUG"
+
+# --------------------------------------------------------------------------
+# [api] `minirew serve`: the REST + SSE control API over the run store.
+# Every one of these is also a flag and an environment variable (see
+# docs/api.md); the precedence is flag, then $MINIREW_API_*, then this file.
+# The token is a secret, so a real deployment usually leaves it out of the file
+# and passes $MINIREW_API_TOKEN instead.
+# --------------------------------------------------------------------------
+[api]
+# Loopback by default: this is a LAN control surface, not a public endpoint. A
+# bind that is not loopback is refused at startup unless a token is set (or
+# --allow-unauthenticated was passed deliberately).
+bind = "127.0.0.1"
+port = 8080
+# bearer token every request must carry; comment it out only on loopback.
+# token = "change-me"
+# root = "runs"          # run directories, plus profiles/ and plans/ beside them
+max_events = 512         # progress events kept per session for the SSE stream
+log_requests = true      # one structured log line per request
