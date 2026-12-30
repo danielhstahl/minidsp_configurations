@@ -25,9 +25,9 @@ runs_root = "runs"
 # --------------------------------------------------------------------------
 [audio]
 backend = "alsa"
-output_device = "Flex HT"
-input_device = "UMIK-1"
-samplerate = 44100
+output_device = "miniDSP Flex HTx"
+input_device = "Umik-1  Gain: 18dB"
+samplerate = 48000
 blocksize = 256
 # The UMIK-2 is stereo; 1 keeps just the measuring capsule, 2 lets channel 2 carry a
 # timing reference.
