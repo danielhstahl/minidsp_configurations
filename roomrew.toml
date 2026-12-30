@@ -5,7 +5,7 @@
 # 100 Hz - 20 kHz, subwoofers 10 - 150 Hz.
 
 name = "ht52"
-samplerate = 44100
+samplerate = 48000
 blocksize = 256
 output_device = "miniDSP Flex HTx"
 input_device = "Umik-1  Gain: 18dB"
