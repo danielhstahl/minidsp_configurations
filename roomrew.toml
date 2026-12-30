@@ -1,0 +1,98 @@
+# minirew rig file.
+# Distances are metres with the origin at the main listening position:
+# +x right, +y towards the front wall, +z up.
+# Levels follow the workflow of record: -20 dBFS sweeps at 75 dB SPL, satellites
+# 100 Hz - 20 kHz, subwoofers 10 - 150 Hz.
+
+name = "ht52"
+samplerate = 48000
+blocksize = 256
+output_device = "miniDSP Flex HTx"
+input_device = "Umik-1  Gain: 18dB"
+input_channels = 1
+mic_capsule = "left"
+mic_model = "umik1"
+calibration_file = "REW/umik1-calibration/7103798_90deg.txt"
+spl_weighting = "c"
+spl_time_weight = "slow"
+smoothing = ["1/12", "1/6", "1/3"]
+alignment = "self"
+input_latency_correction_s = 0
+ir_length_s = 0.4
+ir_pre_roll_s = 0.002
+arrival_threshold_db = 20
+min_snr_db = 20
+noise_floor_s = 0.5
+clip_retry_step_db = 6
+max_clip_retries = 2
+
+[[positions]]
+name = "mlp"
+xyz_m = [0, 0, 1.1]
+note = "main listening position"
+
+[[positions]]
+name = "left"
+xyz_m = [-0.6, 0, 1.1]
+note = "0.6 m left of MLP"
+
+[[positions]]
+name = "right"
+xyz_m = [0.6, 0, 1.1]
+note = "0.6 m right of MLP"
+
+[[channels]]
+name = "L"
+output = 1
+kind = "satellite"
+group = "mains"
+spl_target_db = 75
+position_m = [-1.5, 2.6, 0.9]
+
+[[channels]]
+name = "R"
+output = 2
+kind = "satellite"
+group = "mains"
+spl_target_db = 75
+position_m = [1.5, 2.6, 0.9]
+
+[[channels]]
+name = "C"
+output = 3
+kind = "satellite"
+group = "center"
+spl_target_db = 75
+position_m = [0, 2.7, 0.9]
+
+[[channels]]
+name = "SL"
+output = 4
+kind = "satellite"
+group = "surround"
+spl_target_db = 75
+position_m = [-2.9, -1.2, 0.9]
+
+[[channels]]
+name = "SR"
+output = 5
+kind = "satellite"
+group = "surround"
+spl_target_db = 75
+position_m = [2.9, -1.2, 0.9]
+
+[[channels]]
+name = "SubFront"
+output = 6
+kind = "sub"
+group = "subs"
+spl_target_db = 75
+position_m = [-2.2, 3, 0]
+
+[[channels]]
+name = "SubBack"
+output = 7
+kind = "sub"
+group = "subs"
+spl_target_db = 75
+position_m = [2.7, -2.4, 0]
